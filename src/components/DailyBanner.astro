@@ -1,0 +1,42 @@
+---
+// Link to today's challenge; text updated from saved streak.
+import Aisena from './Aisena.astro';
+const base = import.meta.env.BASE_URL;
+---
+
+<a class="daily" href={`${base}den/`}>
+  <Aisena size={64} mood="wave" />
+  <span><b class="d-title">Задание дня от Айсены</b><span class="small d-sub">3 вопроса, 1 минута. Начните серию!</span></span>
+</a>
+
+<script>
+  import { load } from '../lib/store';
+  import { today, alive } from '../lib/daily';
+  const s = load().streak;
+  const now = today();
+  const sub = document.querySelector('.d-sub');
+  if (sub && s && s.last === now) sub.textContent = `Сегодня выполнено. Серия: ${s.count}. Ждём завтра!`;
+  else if (sub && s && alive(s, now)) sub.textContent = `Серия ${s.count} дн. Не прервите её сегодня!`;
+</script>
+
+<style>
+  .daily {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 1rem;
+    margin: 1rem 0;
+    background: #fff6dc;
+    border: 3px solid var(--ink);
+    border-radius: var(--r-lg);
+    box-shadow: var(--clay);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .daily > span {
+    display: grid;
+  }
+  .daily :global(svg) {
+    flex: none;
+  }
+</style>

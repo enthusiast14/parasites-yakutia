@@ -1,0 +1,350 @@
+---
+import Icon from './Icon.astro';
+import { sources, type Question } from '../data/content';
+
+type Props = {
+  questions: Question[];
+  mode: 'pre' | 'lesson' | 'final' | 'kitchen' | 'daily';
+  slug?: string;
+  habit?: string;
+  nextHref: string;
+  nextLabel: string;
+  shuffle?: boolean;
+};
+const { questions, mode, slug, habit, nextHref, nextLabel, shuffle = false } = Astro.props;
+const data = questions.map((q) => ({ ...q, srcUrl: sources[q.src].url, srcTitle: sources[q.src].title }));
+---
+
+<section class="quiz" data-mode={mode} data-slug={slug} data-shuffle={shuffle ? '1' : undefined} data-qs={JSON.stringify(data)}>
+  <div class="head">
+    <div class="bar" role="progressbar" aria-label="Прогресс" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="fill"></div>
+    </div>
+    <span class="xp" title="Очки опыта"><Icon name="zap" /><b>0</b>&nbsp;XP</span>
+    <span class="combo" title="Ответы подряд без ошибки"><Icon name="flame" /><b>0</b></span>
+  </div>
+
+  <div class="ask">
+    <h3 class="q" aria-live="polite"></h3>
+    <div class="opts"></div>
+  </div>
+
+  <div class="sheet" hidden aria-live="assertive">
+    <p class="verdict">
+      <span class="ok"><Icon name="check" /> Верно!</span>
+      <span class="no"><Icon name="x" /> Не совсем. Этот вопрос вернётся позже.</span>
+    </p>
+    <p class="why"></p>
+    <p class="small">Источник: <a class="src" target="_blank" rel="noopener"></a></p>
+    <button class="btn next" type="button">Дальше</button>
+  </div>
+
+  <div class="end" hidden>
+    <Icon name="award" />
+    <h3 class="end-title"></h3>
+    <p class="end-text"></p>
+    {
+      habit && (
+        <p class="habit">
+          <strong>Ваша новая привычка:</strong> {habit}
+        </p>
+      )
+    }
+    <a class="btn" href={nextHref}>{nextLabel}</a>
+  </div>
+</section>
+
+<script>
+  import confetti from 'canvas-confetti';
+  import { start, answer, score, type QuizState } from '../lib/quiz';
+  import { load, save } from '../lib/store';
+  import { pickDaily, nextStreak, today, rewards } from '../lib/daily';
+
+  type Q = { id: string; q: string; options: string[]; answer: number; why: string; srcUrl: string; srcTitle: string };
+
+  const root = document.querySelector<HTMLElement>('.quiz')!;
+  const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
+  const qs: Q[] = JSON.parse(root.dataset.qs!);
+  const byId = new Map(qs.map((q) => [q.id, q]));
+  const mode = root.dataset.mode;
+  let ids = qs.map((q) => q.id);
+  if (root.dataset.shuffle) ids = ids.sort(() => Math.random() - 0.5);
+  if (mode === 'daily') ids = pickDaily(ids, today());
+
+  let state: QuizState = start(ids);
+  const total = ids.length;
+
+  function render() {
+    const id = state.queue[0];
+    const answered = total - new Set(state.queue).size;
+    const pct = Math.round((answered / total) * 100);
+    $<HTMLElement>('.fill').style.width = `${pct}%`;
+    $('.bar').setAttribute('aria-valuenow', String(pct));
+    $('.xp b').textContent = String(state.xp);
+    $('.combo b').textContent = String(state.combo);
+    root.classList.toggle('hot', state.combo >= 3);
+
+    if (!id) return finish();
+    const q = byId.get(id)!;
+    $('.q').textContent = q.q;
+    const opts = $('.opts');
+    opts.replaceChildren(
+      ...q.options.map((text, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'opt';
+        b.textContent = text;
+        b.onclick = () => choose(q, i);
+        return b;
+      }),
+    );
+  }
+
+  function choose(q: Q, i: number) {
+    const res = answer(state, q, i);
+    state = res.state;
+    document.dispatchEvent(new CustomEvent('answer', { detail: res.correct }));
+    root.querySelectorAll<HTMLButtonElement>('.opt').forEach((b, j) => {
+      b.disabled = true;
+      if (j === q.answer) b.classList.add('right');
+      else if (j === i) b.classList.add('wrong');
+    });
+    const sheet = $<HTMLElement>('.sheet');
+    sheet.hidden = false;
+    sheet.classList.toggle('is-ok', res.correct);
+    $('.why').textContent = q.why;
+    const a = $<HTMLAnchorElement>('.src');
+    a.href = q.srcUrl;
+    a.textContent = q.srcTitle;
+    $<HTMLButtonElement>('.next').focus();
+    $('.xp b').textContent = String(state.xp);
+    $('.combo b').textContent = String(state.combo);
+    if (res.correct) {
+      const r = $('.opts .right').getBoundingClientRect();
+      confetti({
+        particleCount: state.combo >= 3 ? 90 : 40,
+        spread: 70,
+        origin: { x: (r.left + r.width / 2) / innerWidth, y: r.top / innerHeight },
+        colors: ['#2fbf8f', '#8f6bff', '#e9a426', '#2a78b8'],
+        disableForReducedMotion: true,
+      });
+    }
+  }
+
+  $('.next').addEventListener('click', () => {
+    $<HTMLElement>('.sheet').hidden = true;
+    render();
+  });
+
+  function finish() {
+    $<HTMLElement>('.ask').hidden = true;
+    $<HTMLElement>('.end').hidden = false;
+    const right = score(state, ids);
+    const p = load();
+    const xp = p.xp + state.xp;
+    let title = `${right} из ${total} с первого раза`;
+    let text = `Вы набрали ${state.xp} XP. Лучшая серия без ошибок: ${state.bestCombo}.`;
+    if (mode === 'pre') {
+      save({ pre: state.firstTry, xp });
+      title = `Ваш старт: ${right} из ${total}`;
+      text = 'Запомните это число. После уроков в финальном тесте будут эти же вопросы, и вы увидите, насколько выросли.';
+    } else if (mode === 'lesson') {
+      const slug = root.dataset.slug!;
+      save({ done: [...new Set([...p.done, slug])], xp });
+      title = 'Урок пройден!';
+    } else if (mode === 'daily') {
+      const streak = nextStreak(p.streak, today());
+      save({ streak, xp });
+      const got = rewards.find((r) => r.days === streak.count);
+      title = `Задание дня выполнено! Серия: ${streak.count}`;
+      text = got ? `Новая награда: ${got.title}!` : 'Возвращайтесь завтра за новыми вопросами, чтобы серия росла.';
+      document.dispatchEvent(new CustomEvent('daily-done'));
+    } else if (mode === 'kitchen') {
+      save({ kitchen: true, xp });
+      title = `Кухня пройдена: ${right} из ${total}`;
+    } else {
+      save({ final: state.firstTry, xp });
+      title = `Тест пройден: ${right} из ${total}`;
+    }
+    $('.end-title').textContent = title;
+    $('.end-text').textContent = text;
+    $<HTMLElement>('.end .btn').focus();
+    if (right === total)
+      confetti({ particleCount: 160, spread: 100, origin: { y: 0.6 }, disableForReducedMotion: true });
+  }
+
+  render();
+</script>
+
+<style>
+  .quiz {
+    position: relative;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-lg);
+    padding: 1.25rem;
+    box-shadow: var(--clay);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    font-weight: 800;
+  }
+  .bar {
+    flex: 1;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--aurora), var(--violet));
+    transition: width 0.4s ease-out;
+  }
+  .xp,
+  .combo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    white-space: nowrap;
+  }
+  .xp :global(svg) {
+    width: 1.2rem;
+    color: var(--sun);
+  }
+  .combo :global(svg) {
+    width: 1.2rem;
+    color: var(--ink-soft);
+    transition: color 0.2s, transform 0.2s;
+  }
+  .hot .combo :global(svg) {
+    color: var(--berry);
+    transform: scale(1.25);
+  }
+  .q {
+    font-size: clamp(1.15rem, 3.5vw, 1.45rem);
+    margin-bottom: 1rem;
+  }
+  .opts {
+    display: grid;
+    gap: 0.75rem;
+  }
+  :global(.opt) {
+    min-height: 56px;
+    padding: 0.8rem 1rem;
+    text-align: left;
+    font: 700 1.05rem var(--body);
+    color: var(--ink);
+    background: var(--snow);
+    border: 3px solid var(--line);
+    border-radius: var(--r-md);
+    box-shadow: 0 4px 0 var(--line);
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.15s, background 0.15s;
+  }
+  :global(.opt:hover:not(:disabled)) {
+    border-color: var(--river);
+  }
+  :global(.opt:active:not(:disabled)) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--line);
+  }
+  :global(.opt:disabled) {
+    cursor: default;
+  }
+  :global(.opt.right) {
+    background: #dff6ec;
+    border-color: var(--aurora);
+    box-shadow: 0 4px 0 var(--aurora);
+    animation: pop 0.3s ease-out;
+  }
+  :global(.opt.wrong) {
+    background: #fbe3e6;
+    border-color: var(--berry);
+    box-shadow: 0 4px 0 var(--berry);
+    animation: shake 0.35s;
+  }
+  @keyframes pop {
+    50% {
+      transform: scale(1.03);
+    }
+  }
+  @keyframes shake {
+    25% {
+      transform: translateX(-6px);
+    }
+    75% {
+      transform: translateX(6px);
+    }
+  }
+  .sheet {
+    margin: 1.25rem -1.25rem -1.25rem;
+    padding: 1.25rem;
+    border-top: 3px solid var(--berry);
+    border-radius: 0 0 calc(var(--r-lg) - 3px) calc(var(--r-lg) - 3px);
+    background: #fdf0f2;
+    animation: up 0.25s ease-out;
+  }
+  .sheet.is-ok {
+    border-top-color: var(--aurora);
+    background: #e9f9f2;
+  }
+  @keyframes up {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+  }
+  .verdict {
+    font: 800 1.2rem var(--display);
+    margin-bottom: 0.5rem;
+  }
+  .verdict span {
+    display: none;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .verdict :global(svg) {
+    width: 1.5rem;
+    flex: none;
+  }
+  .sheet .no {
+    display: inline-flex;
+    color: var(--berry);
+    font-size: 1rem;
+  }
+  .sheet.is-ok .no {
+    display: none;
+  }
+  .sheet.is-ok .ok {
+    display: inline-flex;
+    color: var(--taiga);
+  }
+  .sheet .small a {
+    overflow-wrap: anywhere;
+  }
+  .end {
+    text-align: center;
+    padding: 1rem 0;
+  }
+  .end > :global(svg) {
+    width: 4rem;
+    height: 4rem;
+    color: var(--sun);
+  }
+  .end p {
+    margin-inline: auto;
+  }
+  .habit {
+    text-align: left;
+    padding: 1rem;
+    border-radius: var(--r-md);
+    background: #fff6e0;
+    border: 2px dashed var(--sun);
+  }
+</style>

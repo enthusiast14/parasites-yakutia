@@ -1,0 +1,192 @@
+---
+import Base from '../layouts/Base.astro';
+import Quiz from '../components/Quiz.astro';
+import Taiga from '../components/Taiga.astro';
+import Ornament from '../components/Ornament.astro';
+import { preTest } from '../data/content';
+
+const base = import.meta.env.BASE_URL;
+const levels = ['Почти ничего', 'Кое-что слышал', 'Знаю основное', 'Знаю много'];
+import DailyBanner from '../components/DailyBanner.astro';
+---
+
+<Base title="Паразиты Якутии">
+  <section class="hero">
+    <div class="sky" aria-hidden="true">
+      <span class="ribbon r1"></span>
+      <span class="ribbon r2"></span>
+    </div>
+    <div class="wrap hero-text">
+      <h1>Как много вы знаете о паразитах Якутии?</h1>
+      <p class="lead">Строганина, медвежатина, ягоды из тайги и любимая собака. Узнайте за 10 минут, как есть всё это и не заболеть.</p>
+      <div class="levels" role="group" aria-label="Ваш ответ">
+        {levels.map((l, i) => <button type="button" class="level" data-level={i}>{l}</button>)}
+      </div>
+    </div>
+    <Taiga />
+  </section>
+  <Ornament color="var(--sun)" />
+
+  <section id="pretest" class="wrap pretest" hidden>
+    <h2>Проверим, где вы сейчас</h2>
+    <p>Пять вопросов. Не бойтесь ошибиться: в конце вы ответите на них снова и увидите, насколько выросли.</p>
+    <Quiz questions={preTest} mode="pre" nextHref={`${base}uroki/`} nextLabel="К урокам" />
+  </section>
+
+  <div class="wrap"><DailyBanner /></div>
+
+  <section class="wrap why">
+    <h2>Почему это важно именно в Якутии</h2>
+    <div class="facts">
+      <div class="fact"><b>в 37 раз</b><span>чаще, чем в среднем по России, болели дифиллоботриозом в Якутии в 2016 году</span></div>
+      <div class="fact"><b>40 из 100</b><span>проверенных бурых медведей заражены трихинеллами</span></div>
+      <div class="fact"><b>−38 °C</b><span>не убивает трихинелл в мясе. Спасает только долгая варка</span></div>
+    </div>
+    <p class="small">Данные: Дальневосточный журнал инфекционной патологии (2017), Якутский медицинский журнал (2008). Ссылки внизу страницы.</p>
+  </section>
+</Base>
+
+<script>
+  import { save } from '../lib/store';
+
+  const pre = document.getElementById('pretest')!;
+  document.querySelectorAll<HTMLButtonElement>('.level').forEach((b) =>
+    b.addEventListener('click', () => {
+      save({ selfLevel: Number(b.dataset.level) });
+      document.querySelectorAll('.level').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      pre.hidden = false;
+      pre.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }),
+  );
+</script>
+
+<script>
+  // One orchestrated intro: the aurora lights up, the question appears word by word, the answers pop in.
+  import { gsap } from 'gsap';
+  import { SplitText } from 'gsap/SplitText';
+  import { calm } from '../lib/motion';
+
+  if (!calm()) {
+    gsap.registerPlugin(SplitText);
+    document.fonts.ready.then(() => {
+      const split = SplitText.create('.hero h1', { type: 'words', mask: 'words' });
+      gsap
+        .timeline({ defaults: { ease: 'power3.out' } })
+        .from('.ribbon', { opacity: 0, scaleY: 0.3, duration: 1.6, stagger: 0.3 })
+        .from(split.words, { yPercent: 110, duration: 0.7, stagger: 0.06 }, 0.2)
+        .from('.lead', { opacity: 0, y: 12, duration: 0.5 }, '-=0.3')
+        .from('.level', { opacity: 0, y: 18, scale: 0.9, duration: 0.45, stagger: 0.07, ease: 'back.out(2)' }, '-=0.2')
+        .from('.hero .taiga', { yPercent: 40, opacity: 0, duration: 0.9 }, 0.3);
+    });
+  }
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    overflow: hidden;
+    color: var(--snow);
+    background:
+      radial-gradient(1.5px 1.5px at 12% 20%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 72% 12%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 40% 30%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 88% 40%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 25% 55%, #fff 50%, transparent 51%),
+      linear-gradient(180deg, var(--night) 0%, var(--night-2) 100%);
+  }
+  .sky {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .ribbon {
+    position: absolute;
+    width: 120%;
+    height: 45%;
+    left: -10%;
+    border-radius: 50%;
+    filter: blur(40px);
+    opacity: 0.55;
+    mix-blend-mode: screen;
+  }
+  .r1 {
+    top: 5%;
+    background: linear-gradient(90deg, transparent, var(--aurora) 30%, #7ff0c8 50%, transparent 80%);
+    transform: rotate(-8deg);
+    animation: sway 14s ease-in-out infinite alternate;
+  }
+  .r2 {
+    top: 20%;
+    background: linear-gradient(90deg, transparent 10%, var(--violet) 45%, transparent 90%);
+    transform: rotate(6deg);
+    animation: sway 18s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes sway {
+    to {
+      transform: translateX(8%) rotate(2deg) scaleY(1.3);
+    }
+  }
+  .hero-text {
+    position: relative;
+    padding-top: clamp(3rem, 10vw, 6rem);
+    padding-bottom: 1rem;
+  }
+  .lead {
+    font-size: 1.2rem;
+    color: #d6e6ef;
+  }
+  .levels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+  }
+  .level {
+    min-height: 60px;
+    padding: 0.75rem 1rem;
+    font: 700 1.05rem var(--body);
+    color: var(--ink);
+    background: var(--snow);
+    border: 3px solid var(--snow);
+    border-radius: var(--r-md);
+    box-shadow: 0 5px 0 var(--sun);
+    cursor: pointer;
+    transition: box-shadow 0.12s, background 0.15s;
+  }
+  .level:hover {
+    background: #fff;
+  }
+  .level:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--sun);
+  }
+  .level[aria-pressed='true'] {
+    background: var(--sun);
+  }
+  .hero :global(.taiga) {
+    position: relative;
+    margin-top: 2rem;
+  }
+  .pretest,
+  .why {
+    padding-top: 3rem;
+  }
+  .facts {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    margin-bottom: 1rem;
+  }
+  .fact {
+    padding: 1.1rem;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-md);
+    box-shadow: var(--clay);
+  }
+  .fact b {
+    display: block;
+    font: 800 1.7rem var(--display);
+    color: var(--berry);
+  }
+</style>

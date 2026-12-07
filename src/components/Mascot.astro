@@ -1,0 +1,81 @@
+---
+// Aisena as the helper. She only cheers people on; games fire an "answer" event and work without her.
+import Aisena from './Aisena.astro';
+---
+
+<aside class="mascot no-print" hidden aria-label="Айсена-помощница">
+  <p class="bubble" aria-live="polite"></p>
+  <Aisena size={70} />
+  <button class="close" type="button" aria-label="Скрыть Айсену">×</button>
+</aside>
+
+<script>
+  const el = document.querySelector<HTMLElement>('.mascot')!;
+  const fig = el.querySelector<SVGElement>('.aisena')!;
+  const bubble = el.querySelector('.bubble')!;
+  const yes = ['Верно!', 'Так держать!', 'Ура, точно!', 'Ты молодец!'];
+  const no = ['Почти! Прочитай подсказку.', 'Ничего, вопрос вернётся.', 'Ошибаться можно, так учатся.'];
+  const pickOne = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+  let t = 0;
+
+  // Aisena pops in on the first answer, so she never covers a page before a game starts.
+  document.addEventListener('answer', (e) => {
+    // Pages with their own Aisena (.guide) don't need a second one.
+    if (sessionStorage.getItem('aisena-off') || document.querySelector('.guide')) return;
+    el.hidden = false;
+    const ok = (e as CustomEvent<boolean>).detail;
+    fig.classList.remove('happy', 'sad');
+    void fig.getBoundingClientRect(); // restart the CSS animation
+    fig.classList.add(ok ? 'happy' : 'sad');
+    bubble.textContent = pickOne(ok ? yes : no);
+    clearTimeout(t);
+    t = window.setTimeout(() => {
+      bubble.textContent = '';
+      fig.classList.remove('happy', 'sad');
+    }, 2200);
+  });
+  el.querySelector('.close')!.addEventListener('click', () => {
+    el.hidden = true;
+    sessionStorage.setItem('aisena-off', '1');
+  });
+</script>
+
+<style>
+  .mascot {
+    position: fixed;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    z-index: 20;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.25rem;
+    pointer-events: none;
+  }
+  .mascot :global(.aisena) {
+    filter: drop-shadow(0 4px 0 rgb(21 42 58 / 0.2));
+  }
+  .bubble {
+    margin: 0 0 3.5rem;
+    max-width: 12rem;
+    padding: 0.5rem 0.8rem;
+    font-weight: 800;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: 16px 16px 4px 16px;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+  .bubble:empty {
+    display: none;
+  }
+  .close {
+    pointer-events: auto;
+    align-self: flex-start;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+    background: var(--card);
+    font: 800 1.1rem var(--body);
+    cursor: pointer;
+  }
+</style>

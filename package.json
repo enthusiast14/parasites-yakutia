@@ -1,0 +1,21 @@
+{
+  "name": "parasites-yakutia",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node --test --experimental-strip-types test/quiz.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/unbounded": "^5.3.1",
+    "@google/model-viewer": "^4.4.0",
+    "astro": "^7.4.14",
+    "canvas-confetti": "^1.9.4",
+    "gsap": "^3.15.1",
+    "lucide-static": "^1.88.0"
+  },
+  "type": "module",
+  "private": true
+}

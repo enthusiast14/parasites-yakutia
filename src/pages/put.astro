@@ -1,0 +1,264 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import Aisena from '../components/Aisena.astro';
+import { lifeCycle, sources } from '../data/content';
+
+const base = import.meta.env.BASE_URL;
+const R = 112;
+const pts = lifeCycle.map((_, i) => {
+  const a = ((-90 + i * 72) * Math.PI) / 180;
+  return [160 + R * Math.cos(a), 160 + R * Math.sin(a)];
+});
+const arcs = pts.map(([x1, y1], i) => {
+  const [x2, y2] = pts[(i + 1) % pts.length];
+  return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+});
+---
+
+<Base title="Айсена и Уһун Үөн">
+  <section class="wrap page">
+    <h1>Айсена и Уһун Үөн</h1>
+    <p>Уһун Үөн по-якутски значит «длинный червь». Так Айсена зовёт лентеца широкого. Он ходит по кругу: вода, рачок, рыба, человек и снова вода. Помогите Айсене разорвать круг!</p>
+
+    <div class="stage">
+      <svg viewBox="0 0 320 320" class="ring" aria-hidden="true">
+        <circle cx="160" cy="160" r={R} class="track" />
+        {arcs.map((d, i) => <path d={d} class="arc" data-i={i} />)}
+        {
+          pts.map(([x, y], i) => (
+            <g class="st" data-i={i} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
+              <circle r="27" />
+              <g transform="translate(-13 -13) scale(1.08)">
+                <Icon name={lifeCycle[i].icon} />
+              </g>
+            </g>
+          ))
+        }
+        <text x="160" y="152" class="count">1</text>
+        <text x="160" y="178" class="of">из {lifeCycle.length}</text>
+      </svg>
+
+      <div class="steps" aria-live="polite">
+        <div class="hero">
+          <Aisena size={110} mood="wave" class="guide" />
+          <p class="bubble">{lifeCycle[0].say}</p>
+        </div>
+        {
+          lifeCycle.map((s, i) => (
+            <article class="step" data-i={i} data-say={s.say} data-mood={s.mood}>
+              <h2>{s.title}</h2>
+              <p>{s.text}</p>
+              {i === 3 && (
+                <div class="choice no-print">
+                  <button class="btn ghost" type="button" data-ok="0">Сразу нарезать строганину</button>
+                  <button class="btn ghost" type="button" data-ok="1">Сварить уху 15 минут</button>
+                </div>
+              )}
+              <p class="tip">
+                <b>Разорвите цепочку:</b> {s.tip}
+              </p>
+              <p class="small">
+                Источник:{' '}
+                <a href={sources[s.src].url} target="_blank" rel="noopener">
+                  {sources[s.src].title}
+                </a>
+              </p>
+            </article>
+          ))
+        }
+        <div class="nav no-print">
+          <button class="btn ghost prev" type="button">Назад</button>
+          <button class="btn next" type="button">Дальше</button>
+          <a class="btn done" href={`${base}uroki/ryba/`} hidden>К уроку про рыбу</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { gsap } from 'gsap';
+  import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
+  import { calm } from '../lib/motion';
+
+  gsap.registerPlugin(DrawSVGPlugin);
+  const steps = [...document.querySelectorAll<HTMLElement>('.step')];
+  const arcs = [...document.querySelectorAll<SVGPathElement>('.arc')];
+  const sts = [...document.querySelectorAll<SVGGElement>('.st')];
+  const count = document.querySelector('.count')!;
+  const [prev, next, done] = ['.prev', '.next', '.done'].map((s) => document.querySelector<HTMLElement>(s)!);
+  const last = steps.length - 1;
+  const guide = document.querySelector<SVGElement>('.guide')!;
+  const bubble = document.querySelector('.bubble')!;
+  const says = steps.map((s) => s.dataset.say!);
+  const moods = steps.map((s) => s.dataset.mood!);
+  const CHOICE = 3;
+  let chosen = false;
+
+  function talk(text: string, mood: string) {
+    bubble.textContent = text;
+    guide.setAttribute('class', `aisena ${mood} guide`);
+    if (!calm()) gsap.fromTo(bubble, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: 'back.out(2)' });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.choice button').forEach((b) =>
+    b.addEventListener('click', () => {
+      const ok = b.dataset.ok === '1';
+      chosen = true;
+      next.hidden = false;
+      document.dispatchEvent(new CustomEvent('answer', { detail: ok }));
+      talk(
+        ok
+          ? 'Ура! Варить 15 минут после закипания — самое надёжное. Уһун Үөн погиб, круг разорван!'
+          : 'Ой! В свежей щуке личинка жива. Для строганины рыбу сначала держат при −20 °C 7 суток или при −35 °C 15 часов.',
+        ok ? 'happy' : 'sad',
+      );
+    }),
+  );
+  let at = 0;
+
+  gsap.set(arcs, { drawSVG: '0%' });
+
+  function show(from: number) {
+    const d = calm() ? 0 : 1;
+    steps.forEach((s, i) => (s.hidden = i !== at));
+    sts.forEach((g, i) => g.classList.toggle('on', i <= at));
+    count.textContent = String(at + 1);
+    prev.hidden = at === 0;
+    next.hidden = at === last || (at === CHOICE && !chosen);
+    talk(says[at], moods[at]);
+    done.hidden = at !== last;
+    // Forward: draw the arc that leads to the new station, then pop the station.
+    if (at > from) {
+      gsap.to(arcs[at - 1], { drawSVG: '100%', duration: 0.7 * d, ease: 'power2.inOut' });
+      gsap.fromTo(sts[at], { scale: 0.4, transformOrigin: 'center' }, { scale: 1, duration: 0.5 * d, delay: 0.55 * d, ease: 'back.out(2.5)' });
+      // Last step closes the loop back to the water.
+      if (at === last) gsap.to(arcs[last], { drawSVG: '100%', duration: 0.9 * d, delay: 0.9 * d, ease: 'power2.inOut' });
+    } else {
+      arcs.forEach((a, i) => gsap.set(a, { drawSVG: i < at ? '100%' : '0%' }));
+    }
+    gsap.from(steps[at], { opacity: 0, y: 14, duration: 0.4 * d, ease: 'power2.out' });
+  }
+
+  next.addEventListener('click', () => { if (at < last) show(at++); });
+  prev.addEventListener('click', () => { if (at > 0) show(at--); });
+  show(0);
+</script>
+
+<style>
+  .page {
+    padding-top: 2.5rem;
+  }
+  .stage {
+    display: grid;
+    gap: 1.5rem;
+  }
+  @media (min-width: 760px) {
+    .stage {
+      grid-template-columns: 300px 1fr;
+      align-items: start;
+    }
+  }
+  .ring {
+    width: min(100%, 320px);
+    margin-inline: auto;
+    overflow: visible;
+  }
+  .track {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 6;
+    stroke-dasharray: 2 10;
+    stroke-linecap: round;
+  }
+  .arc {
+    fill: none;
+    stroke: var(--berry);
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+  .st circle {
+    fill: var(--card);
+    stroke: var(--line);
+    stroke-width: 4;
+    transition: fill 0.3s, stroke 0.3s;
+  }
+  .st :global(svg) {
+    color: var(--ink-soft);
+  }
+  .st.on circle {
+    fill: var(--sun);
+    stroke: var(--ink);
+  }
+  .st.on :global(svg) {
+    color: var(--ink);
+  }
+  .count {
+    font: 800 34px var(--display);
+    text-anchor: middle;
+    fill: var(--ink);
+  }
+  .of {
+    font: 700 14px var(--body);
+    text-anchor: middle;
+    fill: var(--ink-soft);
+  }
+  .hero {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .hero :global(.guide) {
+    flex: none;
+  }
+  .bubble {
+    position: relative;
+    margin: 0 0 2.5rem;
+    padding: 0.85rem 1rem;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-lg);
+    font-weight: 700;
+    transform-origin: left bottom;
+  }
+  .bubble::before {
+    content: '';
+    position: absolute;
+    left: -12px;
+    bottom: 14px;
+    border: 9px solid transparent;
+    border-right-color: var(--ink);
+    border-left: 0;
+  }
+  .choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0.5rem 0 1rem;
+  }
+  .step {
+    padding: 1.4rem;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-lg);
+    box-shadow: var(--clay);
+  }
+  .tip {
+    padding: 0.8rem 1rem;
+    border-radius: var(--r-md);
+    background: #e9f9f2;
+    border: 2px solid var(--aurora);
+  }
+  .nav {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+    flex-wrap: wrap;
+  }
+  .nav .next,
+  .nav .done {
+    margin-left: auto;
+  }
+</style>

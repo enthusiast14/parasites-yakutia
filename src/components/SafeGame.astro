@@ -1,0 +1,216 @@
+---
+import Icon from './Icon.astro';
+import { gameItems, sources } from '../data/content';
+
+const data = gameItems.map((g) => ({ ...g, srcTitle: sources[g.src].title }));
+---
+
+<section class="game" data-items={JSON.stringify(data)}>
+  <div class="intro">
+    <h2>Игра «Опасно или безопасно?»</h2>
+    <p>45 секунд. Решайте быстро: есть или не есть, делать или не делать. Можно отвечать стрелками ← и →.</p>
+    <button class="btn start" type="button"><Icon name="zap" /> Играть</button>
+    <p class="best small"></p>
+  </div>
+
+  <div class="play" hidden>
+    <div class="hud">
+      <span class="time" aria-label="Осталось секунд">45</span>
+      <span class="pts"><b>0</b> очков</span>
+    </div>
+    <div class="card" aria-live="polite"><p class="text"></p><p class="why small"></p></div>
+    <div class="choices">
+      <button type="button" class="pick bad" data-safe="0"><Icon name="x" /> Опасно</button>
+      <button type="button" class="pick good" data-safe="1"><Icon name="check" /> Безопасно</button>
+    </div>
+  </div>
+
+  <div class="over" hidden>
+    <h3 class="result"></h3>
+    <ul class="mistakes"></ul>
+    <button class="btn again" type="button"><Icon name="rotate-ccw" /> Ещё раз</button>
+  </div>
+</section>
+
+<script>
+  import { load, save } from '../lib/store';
+  type Item = { text: string; safe: boolean; why: string; srcTitle: string };
+  const root = document.querySelector<HTMLElement>('.game')!;
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const items: Item[] = JSON.parse(root.dataset.items!);
+  let deck: Item[] = [];
+  let pts = 0;
+  let left = 45;
+  let timer = 0;
+  let locked = false;
+  let mistakes: Item[] = [];
+
+  const showBest = () => {
+    const b = load().gameBest;
+    $('.best').textContent = b ? `Ваш рекорд: ${b} очков` : '';
+  };
+  showBest();
+
+  function begin() {
+    deck = [...items].sort(() => Math.random() - 0.5);
+    pts = 0;
+    left = 45;
+    mistakes = [];
+    $('.intro').hidden = true;
+    $('.over').hidden = true;
+    $('.play').hidden = false;
+    $('.pts b').textContent = '0';
+    $('.time').textContent = '45';
+    next();
+    timer = window.setInterval(() => {
+      left--;
+      $('.time').textContent = String(left);
+      if (left <= 0) end();
+    }, 1000);
+  }
+
+  function next() {
+    const it = deck[0];
+    if (!it) return end();
+    $('.card').className = 'card';
+    $('.text').textContent = it.text;
+    $('.why').textContent = '';
+    locked = false;
+  }
+
+  function pick(safe: boolean) {
+    if (locked || !deck[0]) return;
+    locked = true;
+    const it = deck.shift()!;
+    const ok = it.safe === safe;
+    document.dispatchEvent(new CustomEvent('answer', { detail: ok }));
+    if (ok) pts += 10;
+    else mistakes.push(it);
+    $('.pts b').textContent = String(pts);
+    $('.card').classList.add(ok ? 'ok' : 'no');
+    $('.why').textContent = (ok ? 'Верно. ' : 'Нет. ') + it.why;
+    setTimeout(next, ok ? 700 : 1600);
+  }
+
+  function end() {
+    clearInterval(timer);
+    $('.play').hidden = true;
+    $('.over').hidden = false;
+    const best = load().gameBest ?? 0;
+    if (pts > best) save({ gameBest: pts });
+    $('.result').textContent = `${pts} очков${pts > best ? ' — новый рекорд!' : ''}`;
+    $('.mistakes').replaceChildren(
+      ...mistakes.map((m) => {
+        const li = document.createElement('li');
+        li.textContent = `${m.text}: ${m.safe ? 'безопасно' : 'опасно'}. ${m.why}`;
+        return li;
+      }),
+    );
+    showBest();
+    $('.again').focus();
+  }
+
+  $('.start').onclick = begin;
+  $('.again').onclick = begin;
+  root.querySelectorAll<HTMLButtonElement>('.pick').forEach((b) => (b.onclick = () => pick(b.dataset.safe === '1')));
+  addEventListener('keydown', (e) => {
+    if ($('.play').hidden) return;
+    if (e.key === 'ArrowLeft') pick(false);
+    if (e.key === 'ArrowRight') pick(true);
+  });
+</script>
+
+<style>
+  .game {
+    padding: 1.5rem;
+    border-radius: var(--r-lg);
+    background: var(--night);
+    color: var(--snow);
+    border: 3px solid var(--ink);
+    box-shadow: var(--clay);
+  }
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    font: 800 1.3rem var(--display);
+    margin-bottom: 1rem;
+  }
+  .time {
+    color: var(--sun);
+  }
+  .time::after {
+    content: ' сек';
+  }
+  .card {
+    min-height: 9rem;
+    padding: 1.25rem;
+    border-radius: var(--r-md);
+    background: var(--snow);
+    color: var(--ink);
+    border: 4px solid var(--snow);
+    transition: border-color 0.15s;
+  }
+  .card .text {
+    font: 700 1.25rem var(--body);
+    margin: 0 0 0.5rem;
+  }
+  .card.ok {
+    border-color: var(--aurora);
+  }
+  .card.no {
+    border-color: var(--berry);
+    animation: shake 0.35s;
+  }
+  @keyframes shake {
+    25% {
+      transform: translateX(-6px);
+    }
+    75% {
+      transform: translateX(6px);
+    }
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+  .pick {
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font: 800 1.05rem var(--body);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-md);
+    cursor: pointer;
+    box-shadow: 0 5px 0 var(--ink);
+  }
+  .pick :global(svg) {
+    width: 1.3rem;
+  }
+  .pick:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+  .bad {
+    background: #f5a3ae;
+    color: var(--ink);
+  }
+  .good {
+    background: #9fe8c9;
+    color: var(--ink);
+  }
+  .game .small {
+    color: inherit;
+    opacity: 0.85;
+  }
+  .card .small {
+    color: var(--ink-soft);
+    opacity: 1;
+  }
+  .mistakes :global(li) {
+    margin-bottom: 0.5rem;
+  }
+</style>

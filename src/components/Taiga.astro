@@ -1,0 +1,22 @@
+---
+// Silhouette of larch taiga, generated once at build time (deterministic, no randomness).
+const trees = Array.from({ length: 28 }, (_, i) => {
+  const x = i * 37 + ((i * 53) % 19);
+  const h = 60 + ((i * 41) % 55);
+  return `M${x} 140 L${x + 13} ${140 - h} L${x + 26} 140 Z`;
+}).join(' ');
+const { color = '#0b1f33' } = Astro.props;
+---
+
+<svg class="taiga" viewBox="0 0 1040 140" preserveAspectRatio="none" aria-hidden="true">
+  <path d={trees} fill={color}></path>
+  <rect y="132" width="1040" height="8" fill={color}></rect>
+</svg>
+
+<style>
+  .taiga {
+    display: block;
+    width: 100%;
+    height: clamp(70px, 12vw, 140px);
+  }
+</style>

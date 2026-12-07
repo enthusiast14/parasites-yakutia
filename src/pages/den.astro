@@ -1,0 +1,126 @@
+---
+import Base from '../layouts/Base.astro';
+import Quiz from '../components/Quiz.astro';
+import Aisena from '../components/Aisena.astro';
+import { allQuestions, kitchen } from '../data/content';
+import { rewards } from '../lib/daily';
+
+const base = import.meta.env.BASE_URL;
+---
+
+<Base title="Задание дня">
+  <section class="wrap page">
+    <div class="head">
+      <Aisena size={120} mood="wave" class="guide" />
+      <div>
+        <h1>Задание дня</h1>
+        <p>Каждый день Айсена выбирает 3 новых вопроса. Отвечайте день за днём и собирайте серию. За серию Айсена получает подарки.</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div><b class="cur">0</b><span>дней подряд</span></div>
+      <div><b class="best">0</b><span>лучшая серия</span></div>
+    </div>
+
+    <ul class="gifts">
+      {rewards.map((r) => <li data-days={r.days}><b>{r.days} дня подряд</b> {r.title}</li>)}
+    </ul>
+
+    <p class="done-today" hidden>
+      Сегодня задание уже выполнено. Новые вопросы появятся через <b class="left"></b>. Возвращайтесь завтра, чтобы не прервать серию!
+    </p>
+    <div class="q">
+      <Quiz questions={[...allQuestions, ...kitchen]} mode="daily" nextHref={`${base}uroki/`} nextLabel="К урокам" />
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { load } from '../lib/store';
+  import { today, alive } from '../lib/daily';
+
+  function render() {
+    const s = load().streak;
+    const now = today();
+    const cur = s && alive(s, now) ? s.count : 0;
+    document.querySelector('.cur')!.textContent = String(cur);
+    document.querySelector('.best')!.textContent = String(s?.best ?? 0);
+    document.querySelectorAll<HTMLElement>('.gifts li').forEach((li) => li.classList.toggle('got', (s?.best ?? 0) >= Number(li.dataset.days)));
+    return s?.last === now;
+  }
+
+  if (render()) {
+    document.querySelector<HTMLElement>('.q')!.hidden = true;
+    document.querySelector<HTMLElement>('.done-today')!.hidden = false;
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const mins = Math.ceil((midnight.getTime() - Date.now()) / 60000);
+    document.querySelector('.left')!.textContent = `${Math.floor(mins / 60)} ч ${mins % 60} мин`;
+  }
+  document.addEventListener('daily-done', () => {
+    render();
+    document.querySelector('.guide')?.setAttribute('class', 'aisena happy guide');
+  });
+</script>
+
+<style>
+  .page {
+    padding-top: 2rem;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .head :global(.guide) {
+    flex: none;
+  }
+  .stats {
+    display: flex;
+    gap: 0.75rem;
+    margin: 1rem 0;
+  }
+  .stats div {
+    flex: 1;
+    padding: 0.8rem 1rem;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-md);
+    box-shadow: var(--clay);
+    text-align: center;
+  }
+  .stats b {
+    display: block;
+    font: 800 2rem var(--display);
+    color: var(--berry);
+  }
+  .gifts {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .gifts li {
+    padding: 0.6rem 0.9rem;
+    border: 2px dashed var(--line);
+    border-radius: var(--r-md);
+    opacity: 0.7;
+  }
+  .gifts li.got {
+    border: 2px solid var(--aurora);
+    background: #e9f9f2;
+    opacity: 1;
+  }
+  .gifts li.got::after {
+    content: ' ✓ получено';
+    font-weight: 800;
+    color: var(--aurora);
+  }
+  .done-today {
+    padding: 1rem 1.2rem;
+    background: #fff6dc;
+    border: 3px solid var(--sun);
+    border-radius: var(--r-lg);
+  }
+</style>

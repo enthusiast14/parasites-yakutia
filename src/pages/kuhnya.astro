@@ -1,0 +1,21 @@
+---
+import Base from '../layouts/Base.astro';
+import Quiz from '../components/Quiz.astro';
+import { kitchen } from '../data/content';
+
+const base = import.meta.env.BASE_URL;
+---
+
+<Base title="Кухня">
+  <section class="wrap page">
+    <h1>Кухня: приготовь безопасно</h1>
+    <p>На стол пришли рыба, мясо и ягоды. Выберите, что с ними сделать, чтобы никто в семье не заразился.</p>
+    <Quiz questions={kitchen} mode="kitchen" shuffle nextHref={`${base}uroki/`} nextLabel="Вернуться к урокам" />
+  </section>
+</Base>
+
+<style>
+  .page {
+    padding-top: 2.5rem;
+  }
+</style>

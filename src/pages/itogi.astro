@@ -1,0 +1,325 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import Ornament from '../components/Ornament.astro';
+import { lessons, preTest, allQuestions } from '../data/content';
+import { badgeList } from '../lib/badges';
+
+const base = import.meta.env.BASE_URL;
+const preIds = preTest.map((q) => q.id);
+const allIds = allQuestions.map((q) => q.id);
+---
+
+<Base title="Итоги">
+  <section class="wrap page" data-pre={JSON.stringify(preIds)} data-all={JSON.stringify(allIds)}>
+    <h1>Ваши итоги</h1>
+
+    <div class="empty" hidden>
+      <p>Здесь пока пусто. Начните с вопроса на первой странице, пройдите уроки и большой тест.</p>
+      <a class="btn" href={base}>На старт</a>
+    </div>
+
+    <div class="stats no-print">
+      <div class="compare">
+        <div class="col before">
+          <span class="small">До уроков</span>
+          <div class="bar"><div class="fill"></div></div>
+          <b class="n">–</b>
+        </div>
+        <div class="col after">
+          <span class="small">После</span>
+          <div class="bar"><div class="fill"></div></div>
+          <b class="n">–</b>
+        </div>
+      </div>
+      <p class="verdict"></p>
+      <div class="tiles">
+        <div class="tile"><Icon name="zap" /><b class="xp">0</b><span>очков опыта</span></div>
+        <div class="tile"><Icon name="map" /><b class="done">0</b><span>из {lessons.length} уроков</span></div>
+        <div class="tile"><Icon name="award" /><b class="rank">Новичок</b><span>ваше звание</span></div>
+      </div>
+      <h2>Значки</h2>
+      <ul class="badges">
+        {
+          badgeList.map((b) => (
+            <li data-badge={b.id}>
+              <span class="medal"><Icon name="medal" /></span>
+              <b>{b.title}</b>
+              <span class="small">{b.text}</span>
+            </li>
+          ))
+        }
+      </ul>
+      <button class="btn share" type="button"><Icon name="share-2" /> Поделиться результатом</button>
+      <p class="small shared" aria-live="polite"></p>
+    </div>
+
+    <section class="memo">
+      <Ornament color="var(--taiga-light)" height={20} />
+      <h2>Памятка для семьи</h2>
+      <p class="small">Распечатайте и повесьте на холодильник.</p>
+      <ul>
+        {
+          lessons.map((l) => (
+            <li data-slug={l.slug}>
+              <span class="ic" style={`background:${l.color}`}>
+                <Icon name={l.icon} />
+              </span>
+              <span>
+                <b>{l.title}.</b> {l.habit}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="small">Если болит живот, есть слабость или тошнота, сходите к врачу и скажите, что вы ели рыбу или дичь.</p>
+    </section>
+
+    <div class="actions no-print">
+      <button class="btn print" type="button"><Icon name="printer" /> Распечатать памятку</button>
+      <button class="btn ghost reset" type="button"><Icon name="rotate-ccw" /> Начать заново</button>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { load, reset } from '../lib/store';
+  import { earned } from '../lib/badges';
+
+  const root = document.querySelector<HTMLElement>('.page')!;
+  const preIds: string[] = JSON.parse(root.dataset.pre!);
+  const p = load();
+  const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const count = (rec?: Record<string, boolean>) => (rec ? preIds.filter((id) => rec[id]).length : null);
+  const before = count(p.pre);
+  const after = count(p.final);
+
+  if (before === null && after === null && !p.done.length) {
+    q('.empty').hidden = false;
+    q('.stats').hidden = true;
+  }
+
+  const setCol = (sel: string, n: number | null) => {
+    q(`${sel} .n`).textContent = n === null ? 'ещё нет' : `${n} из ${preIds.length}`;
+    // width is set after a frame so the bar animates
+    requestAnimationFrame(() => (q<HTMLElement>(`${sel} .fill`).style.width = `${((n ?? 0) / preIds.length) * 100}%`));
+  };
+  setCol('.before', before);
+  setCol('.after', after);
+
+  const levels = ['почти ничего', 'кое-что', 'основное', 'много'];
+  let verdict = '';
+  if (before !== null && after !== null) {
+    const d = after - before;
+    verdict =
+      d > 0
+        ? `Вы выросли на ${d} ${d === 1 ? 'правильный ответ' : d < 5 ? 'правильных ответа' : 'правильных ответов'}!`
+        : after === preIds.length
+          ? 'Идеально и до, и после. Вы настоящий знаток.'
+          : 'Результат пока прежний. Перечитайте уроки и попробуйте тест ещё раз.';
+  } else if (after === null) verdict = 'Пройдите большой тест, чтобы увидеть «после».';
+  if (p.selfLevel !== undefined) verdict += ` В начале вы сказали, что знаете ${levels[p.selfLevel]}.`;
+  q('.verdict').textContent = verdict;
+
+  q('.xp').textContent = String(p.xp);
+  q('.done').textContent = String(p.done.length);
+  const ranks: [number, string][] = [
+    [0, 'Новичок'],
+    [100, 'Следопыт'],
+    [250, 'Знаток тайги'],
+    [400, 'Хранитель очага'],
+  ];
+  q('.rank').textContent = ranks.filter(([min]) => p.xp >= min).at(-1)![1];
+
+  root.querySelectorAll<HTMLElement>('.memo li').forEach((li) => li.classList.toggle('learned', p.done.includes(li.dataset.slug!)));
+
+  const got = earned(p, root.querySelectorAll('.memo li').length);
+  root.querySelectorAll<HTMLElement>('.badges li').forEach((li) => li.classList.toggle('got', got.has(li.dataset.badge!)));
+
+  q('.share').onclick = async () => {
+    const text =
+      (after !== null ? `Мой результат в тесте «Паразиты Якутии»: ${after} из ${preIds.length}. ` : 'Я изучаю, как уберечься от паразитов в Якутии. ') +
+      'Главное: рыбу варить 15 минут, медвежатину 2–3 часа, домашняя морозилка не спасает. Проверь себя:';
+    const url = location.origin + import.meta.env.BASE_URL;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Паразиты Якутии', text, url });
+      else {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        q('.shared').textContent = 'Текст скопирован. Вставьте его в мессенджер.';
+      }
+    } catch {} // the user closed the share sheet
+  };
+
+  q('.print').onclick = () => print();
+  q('.reset').onclick = () => {
+    if (confirm('Стереть весь прогресс на этом устройстве?')) {
+      reset();
+      location.href = import.meta.env.BASE_URL;
+    }
+  };
+</script>
+
+<style>
+  .page {
+    padding-top: 2.5rem;
+  }
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding: 1.25rem;
+    background: var(--night);
+    color: var(--snow);
+    border-radius: var(--r-lg);
+    border: 3px solid var(--ink);
+    box-shadow: var(--clay);
+  }
+  .compare .small {
+    color: #cfe0ea;
+  }
+  .bar {
+    height: 22px;
+    margin: 0.5rem 0;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.15);
+    overflow: hidden;
+  }
+  .fill {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--sun);
+    transition: width 1s ease-out;
+  }
+  .after .fill {
+    background: linear-gradient(90deg, var(--aurora), var(--violet));
+  }
+  .n {
+    font: 800 1.6rem var(--display);
+  }
+  .verdict {
+    margin-top: 1rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0 2rem;
+  }
+  .tile {
+    display: grid;
+    gap: 0.2rem;
+    padding: 1rem;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-md);
+    box-shadow: var(--clay);
+  }
+  .tile :global(svg) {
+    width: 1.6rem;
+    color: var(--sun);
+  }
+  .tile b {
+    font: 800 1.3rem var(--display);
+  }
+  .badges {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  .badges li {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 0.2rem;
+    padding: 0.9rem 0.6rem;
+    border: 3px dashed var(--line);
+    border-radius: var(--r-md);
+    opacity: 0.55;
+    filter: grayscale(1);
+  }
+  .badges li.got {
+    opacity: 1;
+    filter: none;
+    border: 3px solid var(--ink);
+    background: #fff6e0;
+    box-shadow: 0 4px 0 var(--ink);
+    animation: pop 0.5s ease-out;
+  }
+  @keyframes pop {
+    50% {
+      transform: scale(1.08);
+    }
+  }
+  .medal {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--sun);
+    border: 3px solid var(--ink);
+  }
+  .medal :global(svg) {
+    width: 24px;
+  }
+  .share {
+    margin-bottom: 2.5rem;
+  }
+  .memo {
+    padding: 0 0 1rem;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+  }
+  .memo > :not(:first-child) {
+    margin-inline: 1.25rem;
+  }
+  .memo h2 {
+    margin-top: 1.25rem;
+  }
+  .memo ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.9rem;
+  }
+  .memo li {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+  .ic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    color: #fff;
+    border: 2px solid var(--ink);
+  }
+  .ic :global(svg) {
+    width: 20px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  @media print {
+    .memo {
+      border: 0;
+    }
+    .ic {
+      print-color-adjust: exact;
+    }
+  }
+</style>

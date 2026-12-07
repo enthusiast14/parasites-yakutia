@@ -1,0 +1,158 @@
+@import '@fontsource-variable/nunito';
+@import '@fontsource/unbounded/600.css';
+@import '@fontsource/unbounded/800.css';
+
+@view-transition {
+  navigation: auto;
+}
+
+:root {
+  --night: #102a43; /* полярная ночь */
+  --night-2: #18395a;
+  --snow: #f1f7f6;
+  --ink: #152a3a;
+  --ink-soft: #3d5568;
+  --taiga: #1f5e4b;
+  --taiga-light: #2f8a6b;
+  --aurora: #2fbf8f;
+  --violet: #8f6bff;
+  --sun: #e9a426;
+  --berry: #c8364a; /* брусника */
+  --river: #2a78b8;
+  --card: #ffffff;
+  --line: #d7e4e6;
+
+  --display: 'Unbounded', system-ui, sans-serif;
+  --body: 'Nunito Variable', system-ui, sans-serif;
+
+  --r-lg: 28px;
+  --r-md: 18px;
+  --clay: 0 6px 0 rgb(21 42 58 / 0.12), 0 14px 28px -10px rgb(21 42 58 / 0.25);
+  --clay-press: 0 2px 0 rgb(21 42 58 / 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  scroll-padding-top: 5rem;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--body);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--snow);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  line-height: 1.15;
+  margin: 0 0 0.5em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(1.9rem, 6vw, 3.4rem);
+  font-weight: 800;
+}
+
+h2 {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  font-weight: 800;
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 1em;
+  max-width: 62ch;
+}
+
+a {
+  color: var(--river);
+}
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 3px;
+}
+
+.wrap {
+  width: min(100% - 2.5rem, 46rem);
+  margin-inline: auto;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 52px;
+  padding: 0.7em 1.4em;
+  border: 3px solid var(--ink);
+  border-radius: var(--r-md);
+  background: var(--sun);
+  color: var(--ink);
+  font: 700 1.05rem var(--body);
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+
+.btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.btn.ghost {
+  background: var(--card);
+}
+
+.btn svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.small {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

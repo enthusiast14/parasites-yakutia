@@ -1,0 +1,228 @@
+---
+// Айсена: original flat 2D character. Moods are CSS classes on the root: idle, happy, sad, talk, wave.
+// Rewards (hat, earrings) appear when <html> has data-hat / data-earrings (set in Base from saved progress).
+const { size = 160, mood = 'idle', class: cls = '' } = Astro.props;
+---
+
+<svg class={`aisena ${mood} ${cls}`} viewBox="0 0 200 240" width={size} height={size * 1.2} role="img" aria-label="Айсена">
+  <g class="body-all">
+    <!-- legs: boots with ornament stripe (этэрбэс) -->
+    <rect x="80" y="196" width="16" height="32" rx="7" fill="#5a3825" />
+    <rect x="104" y="196" width="16" height="32" rx="7" fill="#5a3825" />
+    <rect x="80" y="208" width="16" height="4" fill="#e9a426" />
+    <rect x="104" y="208" width="16" height="4" fill="#e9a426" />
+
+    <!-- braids behind the body -->
+    <g class="braid braid-l" fill="#1d1b2e">
+      <ellipse cx="56" cy="112" rx="9" ry="11" /><ellipse cx="54" cy="130" rx="8" ry="10" /><ellipse cx="53" cy="147" rx="7" ry="9" />
+      <path d="M46 156 l7 -4 l7 4 l-3 9 h-8 z" fill="#c8364a" />
+    </g>
+    <g class="braid braid-r" fill="#1d1b2e">
+      <ellipse cx="144" cy="112" rx="9" ry="11" /><ellipse cx="146" cy="130" rx="8" ry="10" /><ellipse cx="147" cy="147" rx="7" ry="9" />
+      <path d="M140 156 l7 -4 l7 4 l-3 9 h-8 z" fill="#c8364a" />
+    </g>
+
+    <!-- dress with ornament hem -->
+    <path d="M72 132 Q100 122 128 132 L150 200 Q100 212 50 200 Z" fill="#c8364a" />
+    <path d="M54 188 Q100 200 146 188 L150 200 Q100 212 50 200 Z" fill="#e9a426" />
+    <g fill="#c8364a">
+      <path d="M70 196 l5 -5 l5 5 l-5 5 z" /><path d="M95 199 l5 -5 l5 5 l-5 5 z" /><path d="M120 196 l5 -5 l5 5 l-5 5 z" />
+    </g>
+    <path d="M84 130 Q100 142 116 130 L116 136 Q100 148 84 136 Z" fill="#f7fbff" />
+
+    <!-- arms swing from the shoulders -->
+    <g class="arm arm-l">
+      <path d="M74 138 L60 182" stroke="#c8364a" stroke-width="15" stroke-linecap="round" />
+      <circle cx="59" cy="187" r="8" fill="#e8b68f" />
+    </g>
+    <g class="arm arm-r">
+      <path d="M126 138 L140 182" stroke="#c8364a" stroke-width="15" stroke-linecap="round" />
+      <circle cx="141" cy="187" r="8" fill="#e8b68f" />
+    </g>
+
+    <g class="head">
+      <circle cx="100" cy="74" r="57" fill="#1d1b2e" />
+      <circle cx="100" cy="80" r="50" fill="#e8b68f" />
+      <path d="M50 74 Q54 30 100 28 Q146 30 150 74 Q132 52 112 58 Q100 44 86 58 Q66 52 50 74 Z" fill="#1d1b2e" />
+
+      <g class="earrings">
+        <circle cx="50" cy="100" r="5" fill="#c9d3dc" /><path d="M46 106 h8 l-4 9 z" fill="#c9d3dc" />
+        <circle cx="150" cy="100" r="5" fill="#c9d3dc" /><path d="M146 106 h8 l-4 9 z" fill="#c9d3dc" />
+      </g>
+
+      <g class="hat">
+        <path d="M44 66 Q44 6 100 2 Q156 6 156 66 Z" fill="#8a5a3b" />
+        <rect x="42" y="54" width="116" height="16" rx="8" fill="#e9a426" />
+        <g fill="#c8364a"><path d="M62 62 l6 -6 l6 6 l-6 6 z" /><path d="M94 62 l6 -6 l6 6 l-6 6 z" /><path d="M126 62 l6 -6 l6 6 l-6 6 z" /></g>
+        <circle cx="100" cy="4" r="7" fill="#f7fbff" />
+      </g>
+
+      <g class="brows" stroke="#1d1b2e" stroke-width="4" stroke-linecap="round" fill="none">
+        <path class="brow-l" d="M72 68 Q80 63 88 66" /><path class="brow-r" d="M112 66 Q120 63 128 68" />
+      </g>
+      <g class="eyes">
+        <ellipse cx="81" cy="83" rx="7" ry="9" fill="#1d1b2e" /><circle cx="84" cy="79" r="2.6" fill="#fff" />
+        <ellipse cx="119" cy="83" rx="7" ry="9" fill="#1d1b2e" /><circle cx="122" cy="79" r="2.6" fill="#fff" />
+      </g>
+      <g class="lids" fill="#e8b68f"><rect x="72" y="72" width="18" height="21" /><rect x="110" y="72" width="18" height="21" /></g>
+      <circle cx="68" cy="99" r="7" fill="#f2848f" opacity="0.55" />
+      <circle cx="132" cy="99" r="7" fill="#f2848f" opacity="0.55" />
+
+      <path class="m m-smile" d="M90 104 Q100 113 110 104" stroke="#1d1b2e" stroke-width="4" stroke-linecap="round" fill="none" />
+      <path class="m m-open" d="M88 102 Q100 102 112 102 Q110 118 100 118 Q90 118 88 102 Z" fill="#7a2232" />
+      <path class="m m-sad" d="M90 111 Q100 103 110 111" stroke="#1d1b2e" stroke-width="4" stroke-linecap="round" fill="none" />
+      <ellipse class="m m-o" cx="100" cy="108" rx="6" ry="7" fill="#7a2232" />
+    </g>
+  </g>
+</svg>
+
+<style is:global>
+  .aisena {
+    overflow: visible;
+    display: block;
+  }
+  .aisena .hat,
+  .aisena .earrings,
+  .aisena .m {
+    display: none;
+  }
+  :root[data-hat] .aisena .hat,
+  :root[data-earrings] .aisena .earrings {
+    display: inline;
+  }
+  .aisena .m-smile,
+  .aisena.happy .m-open,
+  .aisena.sad .m-sad,
+  .aisena.talk .m-o {
+    display: inline;
+  }
+  .aisena.happy .m-smile,
+  .aisena.sad .m-smile,
+  .aisena.talk .m-smile {
+    display: none;
+  }
+
+  /* idle life: breathing, blinking, braids sway */
+  .aisena .body-all {
+    transform-origin: 100px 228px;
+    animation: ais-breathe 3s ease-in-out infinite;
+  }
+  .aisena .lids {
+    transform-origin: 100px 72px;
+    transform: scaleY(0);
+    animation: ais-blink 4.5s infinite;
+  }
+  .aisena .braid-l {
+    transform-origin: 56px 104px;
+    animation: ais-sway 3s ease-in-out infinite;
+  }
+  .aisena .braid-r {
+    transform-origin: 144px 104px;
+    animation: ais-sway 3s ease-in-out infinite reverse;
+  }
+  .aisena .arm-l {
+    transform-origin: 74px 138px;
+    transition: transform 0.35s cubic-bezier(0.34, 1.8, 0.64, 1);
+  }
+  .aisena .arm-r {
+    transform-origin: 126px 138px;
+    transition: transform 0.35s cubic-bezier(0.34, 1.8, 0.64, 1);
+  }
+  .aisena .head {
+    transform-origin: 100px 130px;
+    transition: transform 0.4s cubic-bezier(0.34, 1.8, 0.64, 1);
+  }
+  .aisena .brow-l,
+  .aisena .brow-r {
+    transition: transform 0.3s;
+  }
+
+  /* happy: jump with arms up */
+  .aisena.happy .body-all {
+    animation: ais-jump 0.7s cubic-bezier(0.34, 1.6, 0.64, 1);
+  }
+  .aisena.happy .arm-l {
+    transform: rotate(150deg);
+  }
+  .aisena.happy .arm-r {
+    transform: rotate(-150deg);
+  }
+  /* sad: head tilts, brows worry, hands together */
+  .aisena.sad .head {
+    transform: rotate(-8deg) translateY(4px);
+  }
+  .aisena.sad .brow-l {
+    transform: rotate(14deg);
+    transform-origin: 80px 66px;
+  }
+  .aisena.sad .brow-r {
+    transform: rotate(-14deg);
+    transform-origin: 120px 66px;
+  }
+  .aisena.sad .arm-l {
+    transform: rotate(-18deg);
+  }
+  .aisena.sad .arm-r {
+    transform: rotate(18deg);
+  }
+  /* talk: mouth opens and closes, head nods */
+  .aisena.talk .m-o {
+    transform-origin: 100px 108px;
+    animation: ais-talk 0.35s ease-in-out infinite alternate;
+  }
+  .aisena.talk .head {
+    animation: ais-nod 1.2s ease-in-out infinite;
+  }
+  /* wave: right arm up and waving */
+  .aisena.wave .arm-r {
+    animation: ais-wave 1s ease-in-out infinite;
+  }
+
+  @keyframes ais-breathe {
+    50% {
+      transform: translateY(-2px) scaleY(1.01);
+    }
+  }
+  @keyframes ais-blink {
+    0%, 92%, 100% {
+      transform: scaleY(0);
+    }
+    95% {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes ais-sway {
+    50% {
+      transform: rotate(4deg);
+    }
+  }
+  @keyframes ais-jump {
+    0% {
+      transform: translateY(0) scale(1.06, 0.92);
+    }
+    40% {
+      transform: translateY(-26px) scale(0.96, 1.05);
+    }
+    75% {
+      transform: translateY(0) scale(1.05, 0.95);
+    }
+  }
+  @keyframes ais-talk {
+    to {
+      transform: scaleY(0.4);
+    }
+  }
+  @keyframes ais-nod {
+    50% {
+      transform: rotate(3deg);
+    }
+  }
+  @keyframes ais-wave {
+    0%, 100% {
+      transform: rotate(-150deg);
+    }
+    50% {
+      transform: rotate(-120deg);
+    }
+  }
+</style>

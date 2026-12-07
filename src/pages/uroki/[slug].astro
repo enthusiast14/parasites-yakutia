@@ -1,0 +1,251 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import Quiz from '../../components/Quiz.astro';
+import Ornament from '../../components/Ornament.astro';
+import { lessons, sources, glossary } from '../../data/content';
+
+export function getStaticPaths() {
+  return lessons.map((lesson, i) => ({ params: { slug: lesson.slug }, props: { lesson, next: lessons[i + 1] } }));
+}
+
+const { lesson, next } = Astro.props;
+const base = import.meta.env.BASE_URL;
+
+// Wrap the first mention of each hard word in a tap-to-open hint (native popover, no library).
+let n = 0;
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function terms(text: string) {
+  let html = esc(text);
+  for (const [term, g] of Object.entries(glossary)) {
+    html = html.replace(new RegExp(`(?<!\\p{L})${term}\\p{L}*`, 'iu'), (word) => {
+      const id = `t${n++}`;
+      return `<button type="button" class="term" popovertarget="${id}">${word}</button><span popover id="${id}" class="tpop"><b>${term}</b> — ${esc(g.plain)} <a href="${sources[g.src].url}" target="_blank" rel="noopener">Источник</a></span>`;
+    });
+  }
+  return html;
+}
+const nextHref = next ? `${base}uroki/${next.slug}/` : `${base}test/`;
+const nextLabel = next ? `Следующий урок: ${next.title}` : 'К большому тесту';
+---
+
+<Base title={lesson.title}>
+  <header class="lhead" style={`--c:${lesson.color}`}>
+    <div class="wrap">
+      <a class="back" href={`${base}uroki/`}><Icon name="arrow-left" /> Все уроки</a>
+      <div class="title">
+        <span class="badge"><Icon name={lesson.icon} /></span>
+        <h1>{lesson.title}</h1>
+      </div>
+    </div>
+  </header>
+  <Ornament color={lesson.color} height={20} />
+
+  <div class="wrap body">
+    {
+      lesson.slug === 'ryba' && (
+        <figure class="fish">
+          <model-viewer
+            src={`${base}models/fish.glb`}
+            alt="3D-модель рыбы, её можно вращать пальцем"
+            camera-controls
+            auto-rotate
+            camera-orbit="35deg 75deg auto"
+            touch-action="pan-y"
+            shadow-intensity="1"
+            exposure="1.1"
+            loading="lazy"
+            interaction-prompt="auto"
+          />
+          <figcaption class="small">Покрутите рыбу пальцем. Личинки паразитов прячутся в мышцах, глазом их почти не видно.</figcaption>
+        </figure>
+      )
+    }
+
+    <section class="cards" aria-label="Карточки урока">
+      {
+        lesson.cards.map((c, i) => (
+          <article class="lcard" data-i={i}>
+            <span class="small">
+              {i + 1} из {lesson.cards.length}
+            </span>
+            <h2>{c.title}</h2>
+            <p set:html={terms(c.text)} />
+            <p class="small">
+              Источник:{' '}
+              <a href={sources[c.src].url} target="_blank" rel="noopener">
+                {sources[c.src].title}
+              </a>
+            </p>
+          </article>
+        ))
+      }
+      <div class="stepper no-print" hidden>
+        <div class="dots">{lesson.cards.map(() => <span />)}</div>
+        <button class="btn step" type="button">Дальше</button>
+      </div>
+    </section>
+
+    <section class="check" id="check">
+      <h2>Проверьте себя</h2>
+      <Quiz questions={lesson.questions} mode="lesson" slug={lesson.slug} habit={lesson.habit} nextHref={nextHref} nextLabel={nextLabel} />
+    </section>
+  </div>
+</Base>
+
+<script>
+  // Load model-viewer only on the page that shows the fish.
+  if (document.querySelector('model-viewer')) import('@google/model-viewer');
+
+  // Show lesson cards one at a time; without JS they are all visible.
+  const cards = [...document.querySelectorAll<HTMLElement>('.lcard')];
+  const stepper = document.querySelector<HTMLElement>('.stepper')!;
+  const check = document.getElementById('check')!;
+  const dots = [...stepper.querySelectorAll('.dots span')];
+  let at = 0;
+  const show = () => {
+    cards.forEach((c, i) => (c.hidden = i !== at));
+    dots.forEach((d, i) => d.classList.toggle('on', i <= at));
+    stepper.querySelector('button')!.textContent = at === cards.length - 1 ? 'К вопросам' : 'Дальше';
+  };
+  stepper.hidden = false;
+  check.hidden = true;
+  show();
+  stepper.querySelector('button')!.addEventListener('click', () => {
+    if (at < cards.length - 1) {
+      at++;
+      show();
+      cards[at].classList.add('enter');
+    } else {
+      stepper.hidden = true;
+      check.hidden = false;
+      check.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+</script>
+
+<style>
+  .lhead {
+    background: var(--night);
+    color: var(--snow);
+    padding: 1.5rem 0 1.75rem;
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    color: #cfe0ea;
+    text-decoration: none;
+    font-weight: 700;
+  }
+  .back :global(svg) {
+    width: 1.1rem;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.5rem;
+  }
+  .title h1 {
+    margin: 0;
+  }
+  .badge {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--c);
+    border: 3px solid var(--snow);
+  }
+  .badge :global(svg) {
+    width: 32px;
+    color: #fff;
+  }
+  .body {
+    padding-top: 2rem;
+  }
+  .fish {
+    margin: 0 0 2rem;
+  }
+  model-viewer {
+    width: 100%;
+    height: clamp(240px, 50vw, 380px);
+    border-radius: var(--r-lg);
+    border: 3px solid var(--ink);
+    background: radial-gradient(circle at 50% 40%, #d8efff, #9cc7e6);
+    box-shadow: var(--clay);
+    --poster-color: transparent;
+  }
+  .lcard {
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: var(--r-lg);
+    box-shadow: var(--clay);
+    min-height: 15rem;
+  }
+  .lcard.enter {
+    animation: slide 0.3s ease-out;
+  }
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  .lcard p {
+    font-size: 1.1rem;
+  }
+  .lcard .small {
+    font-size: 0.85rem;
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .dots {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .dots span {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--line);
+    transition: background 0.2s;
+  }
+  .dots span.on {
+    background: var(--aurora);
+  }
+  .lcard :global(.term) {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    border-bottom: 3px dotted var(--violet);
+    cursor: help;
+  }
+  .lcard :global(.tpop) {
+    max-width: min(90vw, 26rem);
+    margin: auto;
+    padding: 1.1rem 1.25rem;
+    border: 3px solid var(--ink);
+    border-radius: var(--r-md);
+    box-shadow: var(--clay);
+    font-size: 1.05rem;
+  }
+  .lcard :global(.tpop::backdrop) {
+    background: rgb(16 42 67 / 0.35);
+  }
+  .check {
+    padding-top: 1.5rem;
+  }
+</style>

@@ -1,0 +1,14 @@
+---
+// Lucide icons (ISC licence) inlined at build time, so no icon font or CDN.
+const icons = import.meta.glob('/node_modules/lucide-static/icons/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+const { name } = Astro.props as { name: string };
+const svg = icons[`/node_modules/lucide-static/icons/${name}.svg`];
+if (!svg) throw new Error(`Unknown icon: ${name}`);
+---
+
+<Fragment set:html={svg.replace('<svg', '<svg aria-hidden="true"')} />
