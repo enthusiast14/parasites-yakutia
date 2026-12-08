@@ -1,0 +1,191 @@
+---
+import Base from '../layouts/Base.astro';
+
+const years = Array.from({ length: 15 }, (_, index) => 2011 + index);
+const trends = [
+  {
+    id: 'diphyllo',
+    title: 'Дифиллоботриоз',
+    subtitle: 'Связан с употреблением заражённой сырой или недостаточно обработанной рыбы.',
+    color: 'var(--river)',
+    max: 200,
+    tick: 50,
+    values: [181.2, 176.1, 154, 144.8, 137.3, 112.2, 113.9, 136.8, 136.5, 72.59, 63.97, 55.01, 54.61, 59.94, 59.32],
+    ytd: '391 случаев',
+    note: 'Показатель в 2025 году был примерно на 67% ниже, чем в 2011 году.',
+  },
+  {
+    id: 'enterobio',
+    title: 'Энтеробиоз',
+    subtitle: 'Заражение острицами; в профилактике важны гигиена рук и бытовых предметов.',
+    color: 'var(--berry)',
+    max: 450,
+    tick: 100,
+    values: [304.1, 300.8, 312.9, 359.8, 357.1, 380.2, 368.3, 380.3, 433.1, 221.8, 190.4, 216.2, 266.2, 297.7, 307.3],
+    ytd: '3 133 случая',
+    note: 'После пика 2019 года показатель снизился, затем снова рос с 2021 по 2025 год.',
+  },
+  {
+    id: 'ascariasis',
+    title: 'Аскаридоз',
+    subtitle: 'Динамика показателя для ещё одного заболевания из учебных материалов сайта.',
+    color: 'var(--taiga-light)',
+    max: 10,
+    tick: 2,
+    values: [7.31, 8.56, 7.74, 5.34, 5.03, 2.82, 4.47, 4.98, 5.8, 1.97, 3.48, 1.22, 1.72, 1.2, 1.1],
+    ytd: '5 случаев',
+    note: 'В 2025 году показатель был ниже, чем в начале ряда.',
+  },
+];
+
+function chartPoints(values, max) {
+  const left = 54, top = 14, width = 620, height = 190;
+  return values.map((value, index) => ({
+    x: left + (index * width) / (values.length - 1),
+    y: top + height - (value / max) * height,
+    value,
+  }));
+}
+
+const comparisons = [
+  { name: 'Дифиллоботриоз', full: 593, partial: 391, color: 'var(--river)' },
+  { name: 'Энтеробиоз', full: 3072, partial: 3133, color: 'var(--berry)' },
+  { name: 'Аскаридоз', full: 11, partial: 5, color: 'var(--taiga-light)' },
+  { name: 'Эхинококкоз', full: 1, partial: 1, color: 'var(--sun)' },
+  { name: 'Описторхоз', full: 4, partial: 12, color: 'var(--night-2)' },
+  { name: 'Трихинеллёз', full: null, partial: 1, color: 'var(--berry)' },
+];
+const maxCount = 3200;
+---
+
+<Base title="Статистика">
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <p class="eyebrow">ДАННЫЕ ПО РЕСПУБЛИКЕ САХА</p>
+      <h1>Как менялась заболеваемость</h1>
+      <p class="lead">Годовые данные за 2011–2025 годы и отдельно сведения за январь–октябрь 2026 года.</p>
+      <p class="scope">В таблице указаны все жители республики. Пустая ячейка не трактуется как ноль.</p>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <h2>Показатель заболеваемости</h2>
+    <p class="intro">Число зарегистрированных случаев на 100 тыс. жителей. Для каждого графика показан свой масштаб: смотрите на шкалу слева.</p>
+    <div class="trends">
+      {trends.map((trend) => {
+        const points = chartPoints(trend.values, trend.max);
+        const path = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ');
+        return (
+          <article class="trend">
+            <div class="trend-head">
+              <div>
+                <h3>{trend.title}</h3>
+                <p>{trend.subtitle}</p>
+              </div>
+              <span class="ytd">2026, 10 мес.<b>{trend.ytd}</b></span>
+            </div>
+            <svg class="chart" viewBox="0 0 710 268" role="img" aria-labelledby={`${trend.id}-title ${trend.id}-desc`}>
+              <title id={`${trend.id}-title`}>{trend.title}: показатель заболеваемости по годам</title>
+              <desc id={`${trend.id}-desc`}>Годовые значения за 2011–2025 годы. Значение за 2026 год относится только к январю–октябрю и вынесено отдельно.</desc>
+              {[0, 1, 2, 3, 4].map((step) => {
+                const y = 204 - (step * 190) / 4;
+                const value = (trend.max * step) / 4;
+                return (
+                  <g>
+                    <line x1="54" y1={y} x2="674" y2={y} class="gridline" />
+                    <text x="43" y={y + 4} class="axis" text-anchor="end">{Number.isInteger(value) ? value : value.toFixed(1)}</text>
+                  </g>
+                );
+              })}
+              <path d={path} fill="none" stroke={trend.color} stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              {points.map((point, index) => (
+                <g>
+                  <circle cx={point.x} cy={point.y} r="4.5" fill={trend.color} />
+                  <title>{years[index]}: {point.value}</title>
+                </g>
+              ))}
+              {years.filter((year) => year === 2011 || year % 2 === 1 || year === 2025).map((year) => {
+                const x = 54 + ((year - 2011) * 620) / 14;
+                return <text x={x} y="231" class="axis year" text-anchor="middle">{year}</text>;
+              })}
+              <text x="364" y="258" class="axis label" text-anchor="middle">Год</text>
+            </svg>
+            <p class="trend-note">{trend.note}</p>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="wrap section comparison">
+    <h2>Зарегистрированные случаи: 2025 и 2026</h2>
+    <p class="intro">Сравните полные 12 месяцев 2025 года с первыми 10 месяцами 2026-го. Это разные по длительности периоды, поэтому график не показывает годовой рост или снижение.</p>
+    <div class="legend"><span><i class="full"></i>2025, весь год</span><span><i class="partial"></i>2026, январь–октябрь</span></div>
+    <div class="bars">
+      {comparisons.map((item) => (
+        <div class="bar-row">
+          <strong>{item.name}</strong>
+          <div class="bar-pair">
+            <div class="bar-track"><span class="bar full" style={`--bar-width:${item.full === null ? 0 : (item.full / maxCount) * 100}%;--bar-color:${item.color}`}></span><b>{item.full ?? 'нет значения'}</b></div>
+            <div class="bar-track"><span class="bar partial" style={`--bar-width:${(item.partial / maxCount) * 100}%;--bar-color:${item.color}`}></span><b>{item.partial}</b></div>
+          </div>
+        </div>
+      ))}
+    </div>
+    <p class="caution">Для трихинеллёза в таблице за 2025 год значение отсутствует. Мы не подменяем его нулём.</p>
+  </section>
+
+  <section class="wrap source-note">
+    <h2>Источник и примечания</h2>
+    <p>Приложение к ответу на обращение № 2564Ж/2026 от 24.11.2026. В таблице приведены годовая динамика по Республике Саха и число случаев / показатель заболеваемости среди всех жителей.</p>
+    <p>Период 2026 года — январь–октябрь; он неполный. Для временных трендов использованы только полные календарные годы 2011–2025. Значения перенесены из строк соответствующих заболеваний; пустые клетки оставлены без интерпретации.</p>
+  </section>
+</Base>
+
+<style>
+  .hero { color: var(--snow); background: linear-gradient(145deg, var(--night), var(--night-2)); }
+  .hero-inner { padding-block: clamp(2.5rem, 7vw, 5rem); }
+  .eyebrow { color: var(--aurora); font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
+  .hero h1 { max-width: 16ch; margin-block: .35em; }
+  .lead { max-width: 52ch; color: #d6e6ef; font-size: 1.2rem; }
+  .scope { margin: 0; color: var(--aurora); font-weight: 700; }
+  .section { padding-block: 3rem 1rem; }
+  .intro { max-width: 70ch; color: var(--ink-soft); }
+  .trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 1.25rem; }
+  .trend { min-width: 0; padding: 1.2rem; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r-md); box-shadow: var(--clay); }
+  .trend-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+  .trend h3 { margin: 0 0 .45rem; color: var(--ink); }
+  .trend-head p { margin: 0; color: var(--ink-soft); font-size: .9rem; }
+  .ytd { flex: 0 0 auto; padding: .5rem .65rem; background: #e6f6f1; border-radius: 10px; color: var(--taiga); font-size: .75rem; text-align: right; }
+  .ytd b { display: block; font-size: .95rem; }
+  .chart { display: block; width: 100%; height: auto; margin-top: .9rem; overflow: visible; }
+  .gridline { stroke: var(--line); stroke-width: 1; }
+  .axis { fill: var(--ink-soft); font: 12px 'Nunito Variable', sans-serif; }
+  .label { font-weight: 800; }
+  .trend-note { margin: .25rem 0 0; color: var(--ink); font-size: .9rem; font-weight: 700; }
+  .comparison { padding-top: 3rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 1rem 0; color: var(--ink-soft); font-size: .9rem; }
+  .legend span { display: inline-flex; align-items: center; gap: .45rem; }
+  .legend i { width: 18px; height: 12px; border-radius: 3px; background: var(--river); }
+  .legend i.partial { background: var(--sun); }
+  .bars { max-width: 850px; }
+  .bar-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 1rem; padding-block: .65rem; border-bottom: 1px solid var(--line); }
+  .bar-row strong { color: var(--ink); }
+  .bar-pair { display: grid; gap: .35rem; }
+  .bar-track { display: flex; align-items: center; gap: .55rem; min-height: 18px; }
+  .bar { display: block; width: var(--bar-width); min-width: 3px; height: 12px; border-radius: 0 8px 8px 0; background: var(--bar-color); }
+  .bar.partial { background: var(--sun); }
+  .bar-track b { color: var(--ink-soft); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+  .caution { margin-top: 1rem; color: var(--ink-soft); font-size: .88rem; }
+  .source-note { padding-block: 3rem 4rem; }
+  .source-note h2 { font-size: 1.35rem; }
+  .source-note p { color: var(--ink-soft); font-size: .9rem; }
+  @media (max-width: 520px) {
+    .trend { padding: .85rem; }
+    .trend-head { flex-direction: column; }
+    .ytd { text-align: left; }
+    .bar-row { grid-template-columns: 1fr; gap: .3rem; }
+    .axis { font-size: 10px; }
+  }
+</style>
+
